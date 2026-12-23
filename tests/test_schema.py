@@ -1461,6 +1461,81 @@ def test_union_keeps_defaults_of_new_columns(
         assert field.write_default == write_default
 
 
+@pytest.mark.parametrize(
+    "existing_write_default, new_write_default, expected_write_default",
+    [
+        ("old", "new", "new"),
+        ("old", None, "old"),
+        ("old", "old", "old"),
+    ],
+)
+def test_union_updates_write_default_of_existing_columns(
+    table_v2: Table,
+    table_v3: Table,
+    existing_write_default: str | None,
+    new_write_default: str | None,
+    expected_write_default: str | None,
+) -> None:
+    current_schema = Schema(
+        NestedField(
+            1,
+            "address",
+            StructType(
+                NestedField(
+                    2,
+                    "street",
+                    StringType(),
+                    required=False,
+                    initial_default="initial-old",
+                    write_default=existing_write_default,
+                )
+            ),
+            required=False,
+        ),
+        NestedField(
+            3,
+            "name",
+            StringType(),
+            required=False,
+            initial_default="initial-old",
+            write_default=existing_write_default,
+        ),
+    )
+    new_schema = Schema(
+        NestedField(
+            1,
+            "address",
+            StructType(
+                NestedField(
+                    2,
+                    "street",
+                    StringType(),
+                    required=False,
+                    initial_default="initial-new",
+                    write_default=new_write_default,
+                )
+            ),
+            required=False,
+        ),
+        NestedField(
+            3,
+            "name",
+            StringType(),
+            required=False,
+            initial_default="initial-new",
+            write_default=new_write_default,
+        ),
+    )
+
+    for table in (table_v2, table_v3):
+        applied = UpdateSchema(transaction=Transaction(table), schema=current_schema).union_by_name(new_schema)._apply()
+
+        for name in ("name", "address.street"):
+            field = applied.find_field(name)
+            assert field.initial_default == "initial-old"
+            assert field.write_default == expected_write_default
+
+
 def test_add_nested_lists(primitive_fields: NestedField, table_v2: Table) -> None:
     new_schema = Schema(
         NestedField(

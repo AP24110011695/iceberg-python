@@ -1042,6 +1042,9 @@ class _UnionByNameVisitor(SchemaWithPartnerVisitor[int, bool]):
         if field.doc is not None and field.doc != existing_field.doc:
             self.update_schema.update_column(full_name, doc=field.doc)
 
+        if field.write_default is not None and field.write_default != existing_field.write_default:
+            self.update_schema.set_default_value(full_name, field.write_default)
+
     def _find_field_type(self, field_id: int) -> IcebergType:
         if field_id == -1:
             return self.existing_schema.as_struct()
